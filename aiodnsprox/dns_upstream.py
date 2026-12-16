@@ -109,8 +109,9 @@ class DNSUpstream:
         return min(lifetime - duration, self.DEFAULT_TIMEOUT)
 
     @staticmethod
-    def _resp_servfail(query):
+    def _resp_servfail(query, orig_id):
         resp = dns.message.make_response(query, recursion_available=True)
+        resp.id = orig_id
         resp.set_rcode(dns.rcode.SERVFAIL)
         return resp
 
@@ -132,8 +133,7 @@ class DNSUpstream:
         id_ = qry.id
         tuple_resp = self._transport in [DNSTransport.UDP_TCP_FALLBACK]
         if qry.id == 0:
-            id_ = dns.entropy.random_16()
-            qry.id = id_
+            qry.id = dns.entropy.random_16()
         if self._transport in [DNSTransport.UDP]:
             resp = None
             lifetime = timeout
@@ -144,7 +144,7 @@ class DNSUpstream:
                         qry, where=self._host, port=self._port, timeout=timeout
                     )
                 except dns.exception.DNSException:
-                    resp = self._resp_servfail(qry)
+                    resp = self._resp_servfail(qry, id_)
                     break
         else:
             try:
@@ -152,7 +152,7 @@ class DNSUpstream:
                     qry, where=self._host, port=self._port, timeout=timeout
                 )
             except (dns.exception.DNSException, ConnectionRefusedError):
-                resp = self._resp_servfail(qry)
+                resp = self._resp_servfail(qry, id_)
                 tuple_resp = False
         if tuple_resp:
             resp = resp[0]
